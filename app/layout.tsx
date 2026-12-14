@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   ),
   title: 'Mahera Tasfee | Supply Chain, Operations & Analytics',
   description:
-    '35+ projects across 8+ client accounts. BDT 1.4M+ in sponsorship commitments. NSU BBA candidate in Supply Chain Management and Marketing.',
+    'Mahera Tasfee, BBA graduate in Supply Chain Management from North South University. 25+ monthly projects across 7+ accounts and BDT 2.25M+ in debate sponsorships.',
   keywords: [
     'Mahera Tasfee',
     'supply chain management',
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
     type: 'website',
     title: 'Mahera Tasfee | Supply Chain, Operations & Analytics',
     description:
-      '35+ projects across 8+ client accounts. BDT 1.4M+ in sponsorship commitments. NSU BBA candidate in Supply Chain Management and Marketing.',
+      'Mahera Tasfee, BBA graduate in Supply Chain Management from North South University. 25+ monthly projects across 7+ accounts and BDT 2.25M+ in debate sponsorships.',
     siteName: 'Mahera Tasfee',
     images: [
       {
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Mahera Tasfee | Supply Chain, Operations & Analytics',
     description:
-      '35+ client projects, 8+ accounts and BDT 1.4M+ in sponsorship commitments. Supply chain, operations and analytics portfolio.',
+      'Mahera Tasfee, BBA graduate in Supply Chain Management from North South University. 25+ monthly projects across 7+ accounts and BDT 2.25M+ in debate sponsorships.',
     images: ['/og.png'],
   },
 };

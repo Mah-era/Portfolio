@@ -1,12 +1,13 @@
 'use client';
 
 import { useFrame } from '@react-three/fiber';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { Sculpt, Strand } from './sculpt';
 import { Calico } from './calico-resident';
 
 type V3 = [number, number, number];
-const skin = '#ad7755',
+const skin = '#ca8b68',
   hair = '#252522',
   linen = '#292d2a',
   trouser = '#252926';
@@ -54,110 +55,182 @@ function Limb({
     </mesh>
   );
 }
-function SoftProfile({
-  rings,
-  color,
-  at = [0, 0, 0],
-  depth = 1,
-}: {
-  rings: [number, number][];
-  color: string;
-  at?: V3;
-  depth?: number;
-}) {
-  const geometry = useMemo(() => {
-    const curve = new THREE.SplineCurve(
-      rings.map(([r, y]) => new THREE.Vector2(r, y)),
-    );
-    const g = new THREE.LatheGeometry(curve.getPoints(32), 32);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        y = p.getY(i),
-        z = p.getZ(i);
-      const fold = Math.sin(Math.atan2(z, x) * 9 + y * 11) * 0.025;
-      p.setXYZ(i, x * (1 + fold), y, z * depth * (1 + fold));
-    }
-    g.computeVertexNormals();
-    return g;
-  }, [rings, depth]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return (
-    <mesh position={at} geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial color={color} roughness={0.95} />
-    </mesh>
-  );
-}
-const shirtProfile: [number, number][] = [
-  [0, 0.94],
-  [0.197, 0.95],
-  [0.211, 1.04],
-  [0.185, 1.18],
-  [0.215, 1.34],
-  [0.214, 1.39],
-  [0.18, 1.43],
-  [0.074, 1.46],
-  [0.063, 1.44],
-];
-const thighProfile: [number, number][] = [
-  [0, 0.04],
-  [0.095, 0.02],
-  [0.106, -0.1],
-  [0.101, -0.24],
-  [0.087, -0.39],
-  [0.085, -0.45],
-  [0, -0.46],
-];
-const calfProfile: [number, number][] = [
-  [0, 0.03],
-  [0.087, 0.02],
-  [0.086, -0.1],
-  [0.088, -0.23],
-  [0.095, -0.36],
-  [0.092, -0.41],
-  [0, -0.42],
-];
 function HairLocks() {
   const locks = useMemo(
     () =>
       Array.from({ length: 48 }, (_, i) => {
         const a = (i / 48) * Math.PI * 1.62 + 0.56;
-        return new THREE.CatmullRomCurve3([
-          new THREE.Vector3(
-            Math.sin(a) * 0.06,
-            0.147,
-            Math.cos(a) * 0.05 - 0.025,
-          ),
-          new THREE.Vector3(
-            Math.sin(a) * 0.137,
-            0.07,
-            Math.cos(a) * 0.115 - 0.026,
-          ),
-          new THREE.Vector3(
-            Math.sin(a) * 0.147,
-            -0.058,
-            Math.cos(a) * 0.109 - 0.035,
-          ),
-          new THREE.Vector3(
+        return [
+          [Math.sin(a) * 0.06, 0.147, Math.cos(a) * 0.05 - 0.025],
+          [Math.sin(a) * 0.137, 0.07, Math.cos(a) * 0.115 - 0.026],
+          [Math.sin(a) * 0.147, -0.058, Math.cos(a) * 0.109 - 0.035],
+          [
             Math.sin(a) * (0.143 + (i % 3) * 0.009),
             -0.15 - (i % 4) * 0.012,
             Math.cos(a) * 0.09 - 0.027,
-          ),
-        ]);
+          ],
+        ] as V3[];
       }),
     [],
   );
   return (
     <group>
       {locks.map((curve, i) => (
-        <mesh key={i} castShadow>
-          <tubeGeometry args={[curve, 24, 0.008 + (i % 3) * 0.002, 8, false]} />
-          <meshStandardMaterial
-            color={i % 4 === 0 ? '#34332b' : hair}
-            roughness={0.82}
-          />
-        </mesh>
+        <Strand
+          key={i}
+          path={curve}
+          radius={0.008 + (i % 3) * 0.002}
+          taper={0.32}
+          color={i % 4 === 0 ? '#34332b' : hair}
+        />
       ))}
+    </group>
+  );
+}
+
+function Face({ eyes }: { eyes: React.RefObject<(THREE.Group | null)[]> }) {
+  return (
+    <group>
+      <Sculpt
+        color={skin}
+        sections={[
+          [-0.156, 0, 0, 0.048],
+          [-0.148, 0.042, 0.051, 0.048],
+          [-0.117, 0.083, 0.091, 0.031],
+          [-0.064, 0.119, 0.12, 0.012],
+          [-0.01, 0.13, 0.131, 0.003],
+          [0.056, 0.132, 0.128],
+          [0.113, 0.114, 0.107],
+          [0.15, 0.071, 0.074],
+          [0.17, 0, 0],
+        ]}
+      />
+      <Form at={[0, 0.035, -0.055]} scale={[0.152, 0.19, 0.113]} color={hair} />
+      <HairLocks />
+      <Form
+        at={[-0.045, 0.127, 0.039]}
+        scale={[0.135, 0.077, 0.115]}
+        rotation={[0, 0, 0.42]}
+        color={hair}
+      />
+      <Form
+        at={[-0.11, 0.065, 0.053]}
+        scale={[0.065, 0.115, 0.075]}
+        rotation={[0, 0, -0.42]}
+        color={hair}
+      />
+      <Form
+        at={[0.098, 0.102, 0.012]}
+        scale={[0.063, 0.091, 0.107]}
+        rotation={[0, 0, 0.35]}
+        color={hair}
+      />
+
+      {[-1, 1].map((side, i) => (
+        <group key={side}>
+          <Form
+            at={[side * 0.139, -0.033, -0.029]}
+            scale={[0.047, 0.167, 0.103]}
+            rotation={[0, 0, side * 0.1]}
+            color={hair}
+          />
+          <Form
+            at={[side * 0.112, -0.147, -0.047]}
+            scale={[0.079, 0.082, 0.08]}
+            rotation={[0, 0, side * -0.42]}
+            color={hair}
+          />
+          <Form
+            at={[side * 0.139, -0.046, 0.008]}
+            scale={[0.022, 0.039, 0.025]}
+            color={skin}
+          />
+          <mesh
+            position={[side * 0.145, -0.086, 0.019]}
+            rotation={[0, Math.PI / 2, 0]}
+          >
+            <torusGeometry args={[0.018, 0.003, 6, 18]} />
+            <meshStandardMaterial
+              color="#cbae77"
+              metalness={0.65}
+              roughness={0.35}
+            />
+          </mesh>
+          <group
+            position={[side * 0.052, -0.006, 0.122]}
+            rotation={[0, side * 0.36, 0]}
+          >
+            <group
+              ref={(el) => {
+                eyes.current[i] = el;
+              }}
+            >
+              <Form scale={[0.028, 0.015, 0.008]} color="#ffeed9" />
+              <Form
+                at={[-side * 0.002, 0, 0.007]}
+                scale={[0.014, 0.014, 0.005]}
+                color="#6a3a23"
+              />
+              <Form
+                at={[-side * 0.002, 0, 0.011]}
+                scale={[0.009, 0.011, 0.003]}
+                color="#221815"
+              />
+              <Form
+                at={[-0.005, 0.006, 0.014]}
+                scale={[0.0038, 0.0038, 0.002]}
+                color="#fff8df"
+              />
+              <Strand
+                path={[
+                  [-side * 0.027, 0, 0.006],
+                  [0, 0.015, 0.007],
+                  [side * 0.021, 0.01, 0.006],
+                  [side * 0.034, 0.014, 0.002],
+                ]}
+                radius={0.0038}
+                color="#2c1a17"
+              />
+            </group>
+            <Strand
+              path={[
+                [-side * 0.031, 0.032, -0.001],
+                [-side * 0.009, 0.039, 0.003],
+                [side * 0.014, 0.042, 0.001],
+                [side * 0.034, 0.034, -0.006],
+              ]}
+              radius={0.0056}
+              color="#412820"
+            />
+          </group>
+        </group>
+      ))}
+      <Form at={[0, -0.03, 0.131]} scale={[0.014, 0.029, 0.012]} color={skin} />
+      <Form
+        at={[0, -0.05, 0.136]}
+        scale={[0.019, 0.012, 0.013]}
+        color="#d2936d"
+      />
+      <Strand
+        path={[
+          [-0.036, -0.078, 0.121],
+          [-0.018, -0.086, 0.128],
+          [0, -0.088, 0.131],
+          [0.018, -0.086, 0.128],
+          [0.036, -0.078, 0.121],
+        ]}
+        radius={0.007}
+        color="#964b42"
+      />
+      <Strand
+        path={[
+          [-0.024, -0.084, 0.13],
+          [0, -0.09, 0.137],
+          [0.024, -0.084, 0.13],
+        ]}
+        radius={0.002}
+        color="#eab398"
+      />
     </group>
   );
 }
@@ -211,7 +284,7 @@ function Mahera({
         0.18 *
         walk;
       const lift = Math.sin(swing * Math.PI) * 0.07 * walk;
-      const vertical = 0.846 - lift;
+      const vertical = 0.854 - lift;
       const reach = Math.min(0.859, Math.hypot(vertical, forward));
       const knee =
         Math.PI -
@@ -249,8 +322,21 @@ function Mahera({
   return (
     <group>
       <group ref={torso}>
-        {/* Adult proportions and a simple charcoal outfit, informed by the supplied photo. */}
-        <SoftProfile rings={shirtProfile} color={linen} depth={0.66} />
+        <Sculpt
+          color={linen}
+          folds={0.025}
+          sections={[
+            [0.94, 0, 0],
+            [0.95, 0.197, 0.13],
+            [1.04, 0.211, 0.139],
+            [1.18, 0.185, 0.122],
+            [1.34, 0.215, 0.142],
+            [1.39, 0.214, 0.141],
+            [1.43, 0.18, 0.119],
+            [1.46, 0.074, 0.049],
+            [1.44, 0.063, 0.042],
+          ]}
+        />
         <mesh
           position={[0, 1.452, 0]}
           rotation={[Math.PI / 2, 0, 0]}
@@ -260,112 +346,8 @@ function Mahera({
           <meshStandardMaterial color="#41433c" roughness={0.96} />
         </mesh>
         <Limb at={[0, 1.48, 0]} length={0.16} radius={0.063} color={skin} />
-        <group ref={head} position={[0, 1.66, 0]}>
-          <Form scale={[0.13, 0.18, 0.125]} color={skin} />
-          <Form
-            at={[0, -0.062, 0.028]}
-            scale={[0.105, 0.11, 0.109]}
-            color={skin}
-          />
-          <Form
-            at={[0, 0.035, -0.055]}
-            scale={[0.152, 0.19, 0.113]}
-            color={hair}
-          />
-          <HairLocks />
-          {[-1, 1].map((side) => (
-            <group key={side}>
-              <Form
-                at={[side * 0.139, -0.033, -0.029]}
-                scale={[0.047, 0.167, 0.103]}
-                rotation={[0, 0, side * 0.1]}
-                color={hair}
-              />
-              <Form
-                at={[side * 0.112, -0.147, -0.047]}
-                scale={[0.079, 0.082, 0.08]}
-                rotation={[0, 0, side * -0.42]}
-                color={hair}
-              />
-              <Form
-                at={[side * 0.139, -0.046, 0.008]}
-                scale={[0.022, 0.039, 0.025]}
-                color={skin}
-              />
-              <mesh
-                position={[side * 0.145, -0.086, 0.019]}
-                rotation={[0, Math.PI / 2, 0]}
-              >
-                <torusGeometry args={[0.018, 0.003, 6, 18]} />
-                <meshStandardMaterial
-                  color="#cbae77"
-                  metalness={0.65}
-                  roughness={0.35}
-                />
-              </mesh>
-              <group
-                position={[side * 0.05, 0.005, 0.112]}
-                ref={(el) => {
-                  eyes.current[side < 0 ? 0 : 1] = el;
-                }}
-              >
-                <Form
-                  at={[0, 0, 0]}
-                  scale={[0.026, 0.014, 0.011]}
-                  color="#322820"
-                />
-                <Form
-                  at={[-side * 0.002, 0.001, 0.009]}
-                  scale={[0.009, 0.01, 0.006]}
-                  color="#151914"
-                />
-                <Form
-                  at={[-side * 0.005 + 0.003, 0.005, 0.013]}
-                  scale={[0.003, 0.003, 0.002]}
-                  color="#f7ead5"
-                />
-              </group>
-              <Form
-                at={[side * 0.05, 0.035, 0.112]}
-                scale={[0.033, 0.007, 0.009]}
-                rotation={[0, 0, -side * 0.12]}
-                color={hair}
-              />
-            </group>
-          ))}
-          <Form
-            at={[-0.045, 0.127, 0.039]}
-            scale={[0.135, 0.077, 0.115]}
-            rotation={[0, 0, 0.42]}
-            color={hair}
-          />
-          <Form
-            at={[-0.11, 0.065, 0.053]}
-            scale={[0.065, 0.115, 0.075]}
-            rotation={[0, 0, -0.42]}
-            color={hair}
-          />
-          <Form
-            at={[0.098, 0.102, 0.012]}
-            scale={[0.063, 0.091, 0.107]}
-            rotation={[0, 0, 0.35]}
-            color={hair}
-          />
-          <Form
-            at={[0, -0.03, 0.127]}
-            scale={[0.021, 0.034, 0.025]}
-            color="#b7805c"
-          />
-          <Form
-            at={[0, -0.081, 0.12]}
-            scale={[0.037, 0.012, 0.012]}
-            color="#714735"
-          />
-          <Form
-            at={[0, -0.076, 0.128]}
-            scale={[0.023, 0.004, 0.003]}
-            color="#edd8be"
-          />
+        <group ref={head} position={[0, 1.656, 0]}>
+          <Face eyes={eyes} />
         </group>
         {[-1, 1].map((side, i) => (
           <group
@@ -394,10 +376,16 @@ function Mahera({
               position={[side * 0.023, -0.285, 0]}
               rotation={[-0.15, 0, 0]}
             >
-              <Form
-                at={[0, -0.11, 0]}
-                scale={[0.043, 0.143, 0.043]}
+              <Sculpt
                 color={skin}
+                sections={[
+                  [-0.224, 0.027, 0.025],
+                  [-0.185, 0.03, 0.032],
+                  [-0.092, 0.044, 0.045],
+                  [-0.041, 0.048, 0.048],
+                  [0.012, 0.043, 0.043],
+                  [0.033, 0, 0],
+                ]}
               />
               <Form
                 at={[0, -0.244, 0.002]}
@@ -439,16 +427,44 @@ function Mahera({
           ref={(el) => {
             legs.current[i] = el;
           }}
-          position={[side * 0.105, 0.95, 0]}
+          position={[side * 0.105, 0.934, 0]}
         >
-          <SoftProfile rings={thighProfile} color={trouser} depth={1.06} />
+          <Sculpt
+            color={trouser}
+            folds={0.014}
+            sections={[
+              [-0.49, 0, 0],
+              [-0.466, 0.062, 0.064],
+              [-0.426, 0.086, 0.091],
+              [-0.35, 0.09, 0.095],
+              [-0.18, 0.098, 0.108],
+              [-0.043, 0.11, 0.126],
+              [0.048, 0.106, 0.123],
+              [0.095, 0.082, 0.098],
+              [0.107, 0, 0],
+            ]}
+          />
           <group
             ref={(el) => {
               knees.current[i] = el;
             }}
             position={[0, -0.43, 0]}
           >
-            <SoftProfile rings={calfProfile} color={trouser} depth={0.93} />
+            <Sculpt
+              color={trouser}
+              folds={0.018}
+              sections={[
+                [-0.419, 0, 0],
+                [-0.415, 0.092, 0.086],
+                [-0.392, 0.094, 0.088],
+                [-0.36, 0.095, 0.088],
+                [-0.184, 0.088, 0.082, -0.006],
+                [-0.09, 0.086, 0.08, -0.005],
+                [0, 0.087, 0.081],
+                [0.045, 0.054, 0.05],
+                [0.062, 0, 0],
+              ]}
+            />
             <group
               position={[0, -0.43, 0]}
               ref={(el) => {
@@ -523,18 +539,25 @@ function Walker({
   useEffect(() => {
     if (ref.current) {
       ref.current.position.set(
-        kind === 'person' ? -1.6 : 1.2,
+        kind === 'person' ? -0.13 : 0.77,
         0,
-        kind === 'person' ? -3.1 : -1.2,
+        kind === 'person' ? 0.35 : 0.61,
       );
-      ref.current.rotation.y = kind === 'person' ? 0.65 : -0.7;
+      ref.current.rotation.y = kind === 'person' ? 0.16 : -0.45;
     }
     select();
-    pause.current = kind === 'person' ? 1.8 : 0;
+    pause.current = kind === 'person' ? 5.2 : 4.8;
   }, [active, kind, select]);
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const direction = directionRef.current;
+    if (ref.current) {
+      const { x, z } = ref.current.position;
+      const rug =
+        1 - THREE.MathUtils.smoothstep(Math.hypot(x, z + 1), 2.5, 2.75);
+      ref.current.position.y =
+        0.043 * rug - (kind === 'person' ? 0.022 : 0.004);
+    }
     if (!ref.current || reduced) {
       speed.current = 0;
       return;
@@ -579,8 +602,21 @@ function Walker({
     );
   });
   return (
-    <group position={[0, 0.02, -active * 16]}>
+    <group position={[0, 0.003, -active * 16]}>
       <group ref={ref}>
+        <mesh
+          position={[0, kind === 'person' ? 0.027 : 0.009, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={kind === 'person' ? [0.29, 0.18, 1] : [0.24, 0.49, 1]}
+        >
+          <circleGeometry args={[1, 40]} />
+          <meshBasicMaterial
+            color="#49362c"
+            transparent
+            opacity={0.13}
+            depthWrite={false}
+          />
+        </mesh>
         {kind === 'person' ? (
           <Mahera speed={speed} reduced={reduced} />
         ) : (
@@ -590,7 +626,7 @@ function Walker({
     </group>
   );
 }
-export function Residents({
+export const Residents = memo(function Residents({
   active,
   reduced,
 }: {
@@ -603,4 +639,4 @@ export function Residents({
       <Walker kind="cat" active={active} reduced={reduced} />
     </>
   );
-}
+});

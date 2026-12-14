@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NSU Graduation Audit · Sample walkthrough</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #eef2f7;
+      font: 16px/1.5 system-ui;
+      color: #142637;
+    }
+    main {
+      max-width: 1180px;
+      margin: auto;
+      padding: 2vw 4vw;
+    }
+    h1 {
+      font-size: clamp(22px, 4vw, 36px);
+      margin: 0;
+    }
+    nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 18px 0;
+    }
+    button {
+      background: white;
+      color: #142637;
+      border: 0;
+      padding: 12px 17px;
+      border-radius: 10px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button[aria-pressed='true'] {
+      background: #142637;
+      color: white;
+    }
+    img {
+      width: 100%;
+      box-shadow: 0 5px 35px #14305515;
+      border-radius: 8px;
+    }
+    p {
+      margin: 6px 0;
+    }
+  </style>
+  <main>
+    <h1>NSU Graduation Audit</h1>
+    <p>
+      Sample walkthrough using a test transcript. No student sign-in or upload
+      is needed.
+    </p>
+    <nav aria-label="Walkthrough steps">
+      <button>1. Dashboard</button><button>2. Transcript</button
+      ><button>3. Eligibility report</button>
+    </nav>
+    <p id="step" aria-live="polite"></p>
+    <img
+      src="./assets/projects/nsu-graduation-audit/1.webp"
+      alt="Student dashboard"
+    />
+  </main>
+  <script>
+    const steps = [
+      'Choose Level 3 to check all graduation requirements.',
+      'Load the sample CSV transcript for the full audit.',
+      'Review credit totals, CGPA and unmet requirements in the eligibility report.',
+    ];
+    const buttons = document.querySelectorAll('button');
+    buttons.forEach(
+      (button, i) =>
+        (button.onclick = () => {
+          buttons.forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === button)),
+          );
+          document.querySelector('#step').textContent = steps[i];
+          const image = document.querySelector('img');
+          image.src =
+            './assets/projects/nsu-graduation-audit/' + (i + 1) + '.webp';
+          image.alt = button.textContent;
+        }),
+    );
+    buttons[0].click();
+  </script>
+</html>

@@ -5,8 +5,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+const skipFlowerPicking = () => {};
 const BLOOMS = 11000;
-const TREES = 24;
+const TREES = 42;
 type Placement = { x: number; z: number; scale: number; angle: number };
 function randomSource(seed: number) {
   return () => {
@@ -36,11 +37,18 @@ function windMaterial(
       #include <begin_vertex>
       #ifdef USE_INSTANCING
         vec2 root = instanceMatrix[3].xz;
-        float phase = root.x * 0.17 + root.y * 0.23;
-        float wind = sin(gardenTime * 1.15 + phase) + 0.35 * sin(gardenTime * 2.1 + phase * 1.7);
-        float bend = max(position.y, 0.0);
-        transformed.x += wind * bend * ${strength.toFixed(3)};
-        transformed.z += cos(gardenTime * 0.8 + phase) * bend * ${(strength * 0.45).toFixed(3)};
+        float phase = dot(root, vec2(0.57, -0.24));
+        float gust = 0.78 + 0.22 * sin(gardenTime * 0.82 - phase * 0.48);
+        float wave = sin(gardenTime * 1.95 - phase);
+        float ripple = sin(gardenTime * 3.4 - phase * 1.6 + root.y * 0.26);
+        float lean = ${strength.toFixed(3)} * gust * (0.28 + wave + 0.27 * ripple);
+        float height = max(position.y, 0.0);
+        float bend = height * (0.35 + 0.65 * min(height, 1.0));
+        // Convert the breeze to each plant's local axes so rotated stems
+        // bend together. Keep roots fixed and lower tips as they lean.
+        vec3 breeze = vec3(lean, -0.5 * lean * lean, -0.38 * lean);
+        mat3 axes = mat3(instanceMatrix);
+        transformed += bend * (breeze * axes) / length(axes[1]);
       #endif
     `,
     );
@@ -67,22 +75,45 @@ export function LavenderForest({
   const foliageRef = useRef<THREE.InstancedMesh>(null);
   const fireflyRef = useRef<THREE.InstancedMesh>(null);
   const butterflies = useRef<THREE.Group>(null);
-  const time = useRef({ value: 0 });
-  const work = useMemo(() => new THREE.Object3D(), []);
+  const clock = useMemo(() => new THREE.Uniform(0), []);
+  const time = useRef(clock);
+  const dummyRef = useRef(new THREE.Object3D());
   const materials = useMemo(
     () => ({
-      flower: windMaterial('#ffffff', 0.095, time.current),
-      stem: windMaterial('#7f937d', 0.095, time.current),
-      canopy: windMaterial('#9ca88e', 0.025, time.current),
+      flower: windMaterial('#ffffff', 0.205, clock),
+      stem: windMaterial('#7f937d', 0.205, clock),
+      canopy: windMaterial('#ffffff', 0.04, clock),
     }),
-    [],
+    [clock],
   );
   const flowers = useMemo(() => {
     const random = randomSource(739);
     const positions: Placement[] = [];
-    while (positions.length < limit) {
-      const x = windowBed ? 8.1 + random() * 22 : random() * 56 - 28,
-        z = windowBed ? random() * 17 - 8.5 : random() * 48 - 10;
+    let sampled = 0;
+    let cluster = 0;
+    const plant = (x: number, z: number, capacity = Infinity) => {
+      const stems = windowBed ? 30 : 18;
+      // Thin whole bushes evenly, still consuming the original random
+      // sequence so all remaining plants stay in their previous positions.
+      const omit = !windowBed && cluster % 5 === 2;
+      cluster++;
+      for (let j = 0; j < stems && sampled < capacity; j++) {
+        sampled++;
+        const scale = 0.62 + random() * 0.36;
+        if (omit) continue;
+        const a = j * 2.399,
+          r = Math.sqrt(j / stems) * (windowBed ? 0.48 : 0.72);
+        positions.push({
+          x: x + Math.cos(a) * r,
+          z: z + Math.sin(a) * r,
+          scale,
+          angle: a,
+        });
+      }
+    };
+    while (sampled < limit) {
+      const x = windowBed ? 8.1 + random() * 22 : random() * 51 - 25.5,
+        z = windowBed ? random() * 17 - 8.5 : random() * 37 - 5;
       // The house, courtyard, reflecting pool and front approach remain clear.
       if (!windowBed && Math.abs(x) < 11.7 && z < 19.5) continue;
       if (
@@ -96,16 +127,28 @@ export function LavenderForest({
       // A meandering gravel ribbon and generous gaps separate the low bushes.
       if (windowBed && Math.abs(x - 13.5 - Math.sin(z * 0.22) * 1.5) < 1.15)
         continue;
-      const stems = windowBed ? 30 : 18;
-      for (let j = 0; j < stems && positions.length < limit; j++) {
-        const a = j * 2.399,
-          r = Math.sqrt(j / stems) * (windowBed ? 0.48 : 0.72);
-        positions.push({
-          x: x + Math.cos(a) * r,
-          z: z + Math.sin(a) * r,
-          scale: 0.62 + random() * 0.36,
-          angle: a,
-        });
+      plant(x, z, limit);
+    }
+    // Extra pockets follow the approach and the front edge of the pool.
+    // Keep the original garden seed and the same 18-stem clusters.
+    if (!windowBed) {
+      const scatter = randomSource(328);
+      for (let band = 0; band < 5; band++) {
+        for (let i = 0; i < 21; i++) {
+          const x = -1.25 + i * 0.74 + (scatter() - 0.5) * 0.53;
+          const z =
+            18.1 +
+            band * 1.23 +
+            Math.sin(0.87 * x + band) * 0.28 +
+            scatter() * 0.35;
+          if (Math.abs(x + 3.3 + Math.sin(z * 0.1) * 1.5) < 2.9) continue;
+          if (band > 0 && scatter() < 0.19) continue;
+          plant(x, z);
+        }
+      }
+      for (let i = 0; i < 16; i++) {
+        const z = 18.6 + i * 0.72;
+        plant(-6.4 - 1.5 * Math.sin(z * 0.1) - scatter() * 0.26, z);
       }
     }
     return positions;
@@ -116,9 +159,9 @@ export function LavenderForest({
     return Array.from({ length: TREES }, (_, i) => {
       const side = i % 2 ? 1 : -1;
       return {
-        x: side * (17 + random() * 28),
-        z: -24 + random() * 64,
-        scale: 0.65 + random() * 0.3,
+        x: side * (16 + random() * 23),
+        z: -23 + random() * (side === 1 ? 36 : 46),
+        scale: 1.05 + random() * 1.7,
         angle: random() * Math.PI * 2,
       };
     });
@@ -138,7 +181,7 @@ export function LavenderForest({
     return new THREE.LatheGeometry(points, 7);
   }, []);
   const stem = useMemo(() => {
-    const g = new THREE.CylinderGeometry(0.009, 0.016, 0.78, 3);
+    const g = new THREE.CylinderGeometry(0.009, 0.016, 0.78, 3, 3);
     g.translate(0, 0.39, 0);
     const pieces: THREE.BufferGeometry[] = [g];
     for (let i = 0; i < 6; i++) {
@@ -216,7 +259,7 @@ export function LavenderForest({
         canopyRef.current?.setMatrixAt(i * 7 + j, dummy.matrix);
         canopyRef.current?.setColorAt(
           i * 7 + j,
-          color.set(['#9ca98a', '#809479', '#aeb699', '#93a084'][j % 4]),
+          color.set(['#90947e', '#858576', '#a295ae', '#9989ad'][j % 4]),
         );
       }
     });
@@ -240,6 +283,7 @@ export function LavenderForest({
   useFrame((_, dt) => {
     if (!reduced) time.current.value += Math.min(dt, 0.05);
     if (windowBed) return;
+    const work = dummyRef.current;
     const t = time.current.value;
     for (let i = 0; i < 180; i++) {
       const a = i * 2.399;
@@ -280,12 +324,20 @@ export function LavenderForest({
       >
         <planeGeometry args={windowBed ? [32, 17] : [180, 160]} />
         <meshStandardMaterial
-          color={night ? '#343a3e' : windowBed ? '#c5c0aa' : '#b6b19a'}
+          color={night ? '#343a3e' : windowBed ? '#c5c0aa' : '#c2afa7'}
           roughness={1}
         />
       </mesh>
-      <instancedMesh ref={flowerRef} args={[spike, materials.flower, count]} />
-      <instancedMesh ref={stemRef} args={[stem, materials.stem, count]} />
+      <instancedMesh
+        ref={flowerRef}
+        raycast={skipFlowerPicking}
+        args={[spike, materials.flower, count]}
+      />
+      <instancedMesh
+        ref={stemRef}
+        raycast={skipFlowerPicking}
+        args={[stem, materials.stem, count]}
+      />
       {windowBed && (
         <instancedMesh
           ref={foliageRef}
@@ -297,6 +349,8 @@ export function LavenderForest({
       )}
       {!windowBed && (
         <group>
+          <GardenHorizon night={night} />
+          <GardenBorder />
           <instancedMesh
             ref={canopyRef}
             args={[crown, materials.canopy, TREES * 7]}
@@ -341,6 +395,184 @@ export function LavenderForest({
           </group>
         </group>
       )}
+    </group>
+  );
+}
+
+// Curving ridgelines wrap around the estate so parallax is preserved on entry.
+function GardenHorizon({ night }: { night: boolean }) {
+  const ridges = useMemo(
+    () =>
+      [32, 48, 64].map((radius, layer) => {
+        const g = new THREE.PlaneGeometry(1, 1, 320, 10);
+        const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const a = (p.getX(i) + 0.5) * Math.PI * 2;
+          const u = p.getY(i) + 0.5;
+          const h =
+            3.9 +
+            layer * 3.4 +
+            Math.sin(a * 5 + layer * 3) * 1.85 +
+            Math.cos(a * 10 + layer) * 0.9 +
+            Math.sin(19 * a + layer * 7) * 0.52 +
+            Math.sin(a * 44) * 0.14;
+          const d = radius + 10 * u + Math.cos(a * 8) * 2;
+          p.setXYZ(
+            i,
+            Math.sin(a) * d,
+            -0.9 + h * Math.sin((u * Math.PI) / 2),
+            8 + Math.cos(a) * d,
+          );
+        }
+        g.computeVertexNormals();
+        return g;
+      }),
+    [],
+  );
+  useEffect(() => () => ridges.forEach((g) => g.dispose()), [ridges]);
+  const sky = useMemo(() => {
+    const g = new THREE.SphereGeometry(98, 48, 52);
+    const points = g.attributes.position;
+    const colors = [];
+    const horizon = new THREE.Color(night ? '#594d60' : '#ffe3b1');
+    const high = new THREE.Color(night ? '#172539' : '#8bbcca');
+    const mid = new THREE.Color(night ? '#303955' : '#fae7ca');
+    for (let i = 0; i < points.count; i++) {
+      const h = points.getY(i) / 98;
+      const c = horizon
+        .clone()
+        .lerp(mid, THREE.MathUtils.smoothstep(h, -0.1, 0.08))
+        .lerp(high, THREE.MathUtils.smoothstep(h, 0.04, 0.43));
+      colors.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    return g;
+  }, [night]);
+  useEffect(() => () => sky.dispose(), [sky]);
+  return (
+    <group>
+      <mesh geometry={sky} position={[0, 3, 8]}>
+        <meshBasicMaterial
+          side={THREE.BackSide}
+          toneMapped={false}
+          vertexColors
+          fog={false}
+        />
+      </mesh>
+      {ridges.map((geo, i) => (
+        <mesh key={i} geometry={geo}>
+          <meshBasicMaterial
+            color={
+              (night
+                ? ['#28383c', '#383f50', '#514854']
+                : ['#b5a4bf', '#c8b9ad', '#e9c7ae'])[i]
+            }
+            fog={false}
+            toneMapped={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function GardenBorder() {
+  const trees = useRef<THREE.InstancedMesh>(null);
+  const shrubs = useRef<THREE.InstancedMesh>(null);
+  const locations = useMemo(() => {
+    const rand = randomSource(342);
+    const points: number[][] = [];
+    for (let i = 0; i < 72; i++) {
+      const a = i * 2.39996;
+      const r = 24 + rand() * 9;
+      const x = Math.sin(a) * r,
+        z = 5 + Math.cos(a) * r;
+      if ((z > 16 && x > 0) || z > 22) continue;
+      points.push([x, z, 2 + rand() * 3.9]);
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 6; i++)
+        points.push([
+          side * (12.45 + rand() * 0.7),
+          -7 + i * 3.88,
+          3.4 + rand() * 2.2,
+        ]);
+    }
+    return points;
+  }, []);
+  const cypress = useMemo(() => {
+    const g = new THREE.SphereGeometry(1, 20, 28);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i),
+        z = p.getZ(i);
+      const scale =
+        (1 - y * 0.44) *
+        (0.985 + 0.07 * Math.sin(x * 29 + y * 16) * Math.cos(z * 23));
+      p.setXYZ(i, x * scale, (y + 1) * 0.5, z * scale);
+    }
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  useEffect(() => () => cypress.dispose(), [cypress]);
+  useEffect(() => {
+    const node = new THREE.Object3D(),
+      paint = new THREE.Color();
+    const rand = randomSource(234);
+    locations.forEach(([x, z, h], i) => {
+      node.position.set(x, -0.53, z);
+      node.scale.set(h * 0.115, h, h * 0.112);
+      node.rotation.y = i * 1.24;
+      node.updateMatrix();
+      trees.current!.setMatrixAt(i, node.matrix);
+      trees.current!.setColorAt(
+        i,
+        paint.set(['#737361', '#717569', '#837f71', '#5f6962'][i % 4]),
+      );
+    });
+    for (let i = 0; i < 420; i++) {
+      const x =
+        i < 150 ? (i % 2 ? 1 : -1) * (11.8 + rand() * 2) : (rand() - 0.5) * 52;
+      const z = i < 150 ? rand() * 25 - 8 : 19.5 + rand() * 16;
+      const path = Math.abs(x + 3.3 + 1.5 * Math.sin(z * 0.1));
+      const size = z > 18 && path < 3 ? 0 : 0.28 + rand() * 0.68;
+      node.position.set(x, -0.48, z);
+      node.scale.set(size, size * (0.4 + rand() * 0.5), size * 0.86);
+      node.rotation.y = i;
+      node.updateMatrix();
+      shrubs.current!.setMatrixAt(i, node.matrix);
+      shrubs.current!.setColorAt(
+        i,
+        paint.set(
+          ['#94a274', '#a5a575', '#75855f', '#a6a178', '#8e9472'][i % 5],
+        ),
+      );
+    }
+    for (const mesh of [trees.current!, shrubs.current!]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, [locations]);
+  return (
+    <group>
+      <instancedMesh
+        ref={trees}
+        args={[cypress, undefined, locations.length]}
+        castShadow
+      >
+        <meshStandardMaterial roughness={1} />
+      </instancedMesh>
+      <instancedMesh
+        ref={shrubs}
+        args={[undefined, undefined, 420]}
+        receiveShadow
+      >
+        <sphereGeometry args={[1, 10, 8]} />
+        <meshStandardMaterial roughness={1} />
+      </instancedMesh>
     </group>
   );
 }

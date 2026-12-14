@@ -24,7 +24,7 @@ import { Scooter } from './scooter';
 import { LavenderForest } from './lavender-forest';
 import { EntranceClock, GardenSky, RoomDoor } from './house-life';
 import {
-  featuredProjects,
+  projects,
   roomData,
   roomItems,
   roomOrder,
@@ -289,6 +289,7 @@ type V3 = [number, number, number];
 type WorldProps = {
   compact: boolean;
   resetView: number;
+  wall: number;
   journey: RefObject<number>;
   chapter: number;
   reducedMotion: boolean;
@@ -1127,6 +1128,219 @@ function RoomShell({
     </group>
   );
 }
+// A single unlit texture keeps captions legible in both lighting modes.
+function ProjectFrame({
+  item,
+  at,
+  onInspect,
+}: {
+  item: WorldItem;
+  at: V3;
+  onInspect: WorldProps['onInspect'];
+}) {
+  const suppressClick = useContext(LookContext);
+  const [hover, setHover] = useState(false);
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 456;
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return map;
+  }, []);
+  useEffect(() => {
+    const ctx = texture.image.getContext('2d')!;
+    const cover = new Image();
+    ctx.fillStyle = '#fff8e9';
+    ctx.fillRect(0, 0, 640, 456);
+    ctx.fillStyle = '#735632';
+    ctx.font = 'bold 34px Arial';
+    ctx.fillText(String(item.number).padStart(2, '0'), 22, 420);
+    ctx.fillStyle = '#28342f';
+    ctx.font = 'bold 39px Arial';
+    ctx.fillText(item.title, 88, 421, 532);
+    cover.onload = () => {
+      ctx.drawImage(cover, 12, 12, 616, 346);
+      texture.needsUpdate = true;
+    };
+    cover.src = item.image!;
+    return () => {
+      cover.onload = null;
+      texture.dispose();
+    };
+  }, [item, texture]);
+  return (
+    <group
+      position={at}
+      scale={hover ? 1.045 : 1}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!suppressClick?.current) onInspect(item);
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        setHover(true);
+      }}
+      onPointerOut={() => setHover(false)}
+    >
+      <Block
+        at={[0, 0, -0.085]}
+        size={[3.16, 2.28, 0.16]}
+        color={hover ? '#eeb969' : '#725137'}
+      />
+      <mesh>
+        <planeGeometry args={[3.04, 2.166]} />
+        <meshBasicMaterial map={texture} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function ProjectHall({
+  index,
+  reduced,
+  night,
+  onTravel,
+  onInspect,
+}: {
+  index: number;
+  reduced: boolean;
+  night: boolean;
+  onTravel: WorldProps['onTravel'];
+  onInspect: WorldProps['onInspect'];
+}) {
+  const suppressClick = useContext(LookContext);
+  const plaster = '#d2cbbd';
+  return (
+    <group position={[0, 0, -index * 16]}>
+      <Block at={[0, -0.16, 0]} size={[32, 0.3, 16]} color="#c6b597" />
+      {Array.from({ length: 31 }, (_, i) => (
+        <Block
+          key={i}
+          at={[i - 15, 0, 0]}
+          size={[0.014, 0.01, 16]}
+          color="#a6957b"
+        />
+      ))}
+      <ArchWall z={-8} color={plaster} />
+      <Arch at={[0, 0, -7.63]} color="#655f51" />
+      <Arch at={[0, 0, -7.47]} color="#d5cebd" />
+      <RoomDoor
+        index={index}
+        reduced={reduced}
+        onTravel={() => {
+          if (!suppressClick?.current) onTravel(index + 2);
+        }}
+      />
+      <SceneText position={[0, 4.93, -7.45]} fontSize={0.25} color="#594636">
+        SKILLS
+      </SceneText>
+      <SceneText position={[0, 7.5, -7.63]} fontSize={0.54} color="#594636">
+        PROJECT GALLERY
+      </SceneText>
+      <Block at={[0, 7.5, -7.89]} size={[14, 3, 0.22]} color={plaster} />
+      <Block at={[0, 7.5, 7.95]} size={[14, 3, 0.12]} color={plaster} />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          {[-7.89, 7.89].map((z) => (
+            <Block
+              key={z}
+              at={[side * 11.5, 4.5, z]}
+              size={[9, 9, 0.22]}
+              color={plaster}
+            />
+          ))}
+          <Block
+            at={[side * 16, 4.5, 0]}
+            size={[0.24, 9, 16]}
+            color={plaster}
+          />
+          <Block
+            at={[side * 9.5, 9, 0]}
+            size={[13, 0.15, 16]}
+            color="#dccdb6"
+          />
+          <Block
+            at={[side * 8.8, 0.45, -7.64]}
+            size={[14, 0.9, 0.18]}
+            color={wood}
+          />
+          <Block
+            at={[side * 15.8, 0.45, 0]}
+            size={[0.18, 0.9, 16]}
+            color={wood}
+          />
+          <Block
+            at={[side * 8.8, 6.85, -7.67]}
+            size={[14, 0.12, 0.2]}
+            color={wood}
+          />
+          <Block
+            at={[side * 15.8, 6.85, 0]}
+            size={[0.18, 0.12, 16]}
+            color={wood}
+          />
+          <group
+            position={[side * 15.62, 0, 0]}
+            rotation={[0, (-side * Math.PI) / 2, 0]}
+          >
+            <SceneText position={[0, 7.52, 0]} fontSize={0.42} color="#594636">
+              {side < 0 ? '16 – 09' : '08 – 01'}
+            </SceneText>
+            {projects
+              .slice(side < 0 ? 16 : 24, side < 0 ? 24 : 32)
+              .map((item, i) => (
+                <ProjectFrame
+                  key={item.number}
+                  item={item}
+                  at={[((i % 4) - 1.5) * 3.56, i < 4 ? 5.36 : 2.62, 0]}
+                  onInspect={onInspect}
+                />
+              ))}
+          </group>
+          <pointLight
+            position={[side * 10, 6, 0]}
+            intensity={night ? 60 : 36}
+            distance={16}
+            color="#ffe7bd"
+          />
+          <Lamp at={[side * 14.95, 0, 7.12]} />
+        </group>
+      ))}
+      {projects.slice(0, 16).map((item, i) => {
+        const half = i % 8;
+        const x = 3.56 + (half % 4) * 3.42;
+        return (
+          <ProjectFrame
+            key={item.number}
+            item={item}
+            at={[i < 8 ? x - 17.38 : x, half < 4 ? 5.36 : 2.62, -7.52]}
+            onInspect={onInspect}
+          />
+        );
+      })}
+      <mesh position={[0, 9.1, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[6, 16]} />
+        <meshBasicMaterial
+          color={night ? '#253645' : '#fff4db'}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {[-7, -3.5, 0, 3.5, 7].map((z) => (
+        <Block key={z} at={[0, 8.8, z]} size={[32, 0.34, 0.22]} color={wood} />
+      ))}
+      <Rug at={[0, 0, -0.8]} radius={4.6} color="#aab19f" />
+      <pointLight
+        position={[0, 6, -3]}
+        color="#fff0cf"
+        intensity={45}
+        distance={20}
+      />
+    </group>
+  );
+}
+
 function Room({
   index,
   reduced,
@@ -1142,17 +1356,10 @@ function Room({
 }) {
   const room = roomOrder[index],
     data = roomData[room],
-    items = room === 'projects' ? featuredProjects : roomItems[room];
+    items = roomItems[room];
   const suppressClick = useContext(LookContext);
-  // Four full-size cards flank the doorway; two face the room entrance at 45°.
-  const projectSlots: Array<{ at: V3; rotation: V3 }> = [
-    { at: [-3.4, 4.6, -7.42], rotation: [0, 0, 0] },
-    { at: [3.4, 4.6, -7.42], rotation: [0, 0, 0] },
-    { at: [-3.4, 2.05, -7.42], rotation: [0, 0, 0] },
-    { at: [3.4, 2.05, -7.42], rotation: [0, 0, 0] },
-    { at: [-5.65, 3, -4.7], rotation: [0, Math.PI / 4, 0] },
-    { at: [5.65, 3, -4.7], rotation: [0, -Math.PI / 4, 0] },
-  ];
+  if (room === 'projects')
+    return <ProjectHall {...{ index, reduced, night, onInspect, onTravel }} />;
   return (
     <group position={[0, 0, -index * 16]}>
       <RoomShell room={room} index={index} night={night} />
@@ -1214,23 +1421,6 @@ function Room({
           />
           <Books at={[2.5, 1.22, -5.3]} count={6} />
           <Lamp at={[-5.9, 0, -4.8]} color="#c0b59e" />
-        </>
-      )}
-      {room === 'projects' && (
-        <>
-          <Table at={[-4.4, 0, -3.2]} />
-          <Table at={[4.4, 0, -5.3]} />
-          <Mobile at={[0, 5.5, -2]} reduced={reduced} />
-
-          <Lamp at={[5.8, 0, -6]} color="#c2c7c3" />
-          {[-6, -2, 2, 6].map((z) => (
-            <Block
-              key={z}
-              at={[0, 5.85, z]}
-              size={[14, 0.22, 0.22]}
-              color={wood}
-            />
-          ))}
         </>
       )}
       {room === 'skills' && (
@@ -1306,13 +1496,8 @@ function Room({
       )}
       {items.map((item, i) => {
         const side = i % 2 === 0 ? -1 : 1;
-        const projectSlot = room === 'projects' ? projectSlots[i] : null;
-        const at: V3 = projectSlot?.at ?? [
-          side * 4.3,
-          2.1 + Math.floor(i / 2) * 2.45,
-          -7.4,
-        ];
-        const rotation: V3 = projectSlot?.rotation ?? [0, 0, 0];
+        const at: V3 = [side * 4.3, 2.1 + Math.floor(i / 2) * 2.45, -7.4];
+        const rotation: V3 = [0, 0, 0];
         return (
           <Exhibit
             key={item.title}
@@ -1440,6 +1625,41 @@ function Exterior({
           round={0.06}
         />
       ))}
+      {Array.from({ length: 15 }, (_, i) => {
+        const z = 18.8 + i * 1.28;
+        const x = -3.3 - 1.5 * Math.sin(z * 0.1);
+        return (
+          <group
+            position={[x, -0.515, z]}
+            rotation={[0, 0.15 * Math.cos(z * 0.1), 0]}
+            key={i}
+          >
+            <Block
+              size={[4.25, 0.065, 1.24]}
+              color={i % 2 ? '#d4c5a7' : '#decfb3'}
+            />
+            {i % 3 === 0 &&
+              [-1, 1].map((side) => (
+                <group key={side} position={[2.24 * side, 0, 0]}>
+                  <Cylinder
+                    at={[0, 0.3, 0]}
+                    radius={0.065}
+                    height={0.6}
+                    color="#756652"
+                  />
+                  <mesh position={[0, 0.63, 0]}>
+                    <sphereGeometry args={[0.128, 16, 12]} />
+                    <meshStandardMaterial
+                      color="#fff2ce"
+                      emissive="#ffcb84"
+                      emissiveIntensity={night ? 2 : 0.24}
+                    />
+                  </mesh>
+                </group>
+              ))}
+          </group>
+        );
+      })}
       <ReflectingPool reduced={reduced} night={night} />
       <KineticSculpture at={[5.6, 0, 13]} scale={1.4} reduced={reduced} />
       {[-4.6, 0, 4.6].map((x) => (
@@ -1593,10 +1813,11 @@ function CameraRig({
   reducedMotion,
   onReady,
   resetView,
+  wall,
   suppressClick,
 }: Pick<
   WorldProps,
-  'journey' | 'paused' | 'reducedMotion' | 'onReady' | 'resetView'
+  'journey' | 'paused' | 'reducedMotion' | 'onReady' | 'resetView' | 'wall'
 > & { suppressClick: RefObject<boolean> }) {
   const { gl } = useThree();
   const eased = useRef(0),
@@ -1625,14 +1846,19 @@ function CameraRig({
     up = useMemo(() => new THREE.Vector3(0, 1, 0), []),
     zero = useMemo(() => new THREE.Vector3(), []);
   const previous = useRef(0);
+  const firstFrame = useRef(true);
+  const wallTurn = useRef(0);
+  const frontShift = useRef(0);
+  const glance = useRef(new THREE.Vector2());
   useEffect(() => {
     onReady();
   }, [onReady]);
   useEffect(() => {
     yaw.current = 0;
+    offset.current.set(0, 0, 0);
     pitch.current = 0;
     input.current.inside = false;
-  }, [resetView]);
+  }, [resetView, wall]);
   useEffect(() => {
     const canvas = gl.domElement;
     const move = (e: PointerEvent) => {
@@ -1641,6 +1867,7 @@ function CameraRig({
       v.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       v.y = 1 - ((e.clientY - rect.top) / rect.height) * 2;
       v.inside = true;
+      v.touch = e.pointerType === 'touch';
       if (v.pressed && !paused) {
         const dx = e.clientX - v.lastX,
           dy = e.clientY - v.lastY;
@@ -1728,11 +1955,14 @@ function CameraRig({
     };
   }, [gl, paused, suppressClick]);
   useFrame((state, rawDelta) => {
-    const dt = Math.min(rawDelta, 0.05),
+    const dt = Math.min(rawDelta, 0.1),
       wanted = journey.current;
-    eased.current = reducedMotion
-      ? wanted
-      : THREE.MathUtils.damp(eased.current, wanted, 5, dt);
+    if (Math.abs(eased.current - wanted) > 1.1)
+      eased.current = wanted - Math.sign(wanted - eased.current) * 0.48;
+    eased.current =
+      reducedMotion || Math.abs(eased.current - wanted) < 0.001
+        ? wanted
+        : THREE.MathUtils.damp(eased.current, wanted, 8, dt);
     const p = eased.current,
       moving = Math.abs(previous.current - p) > 0.001;
     previous.current = p;
@@ -1746,9 +1976,12 @@ function CameraRig({
       const v = input.current;
       // Holding near an edge continues the turn; dragging gives direct, unlimited 360° control.
       if (v.inside && !v.pressed && !v.touch && !reducedMotion) {
-        const edgeX = Math.max(0, (Math.abs(v.x) - 0.72) / 0.28);
+        // Leave the outer exhibits clickable. The narrow margins still allow a full turn.
+        const margin = Math.abs(p - 4) < 0.48 ? 0.9 : 0.72;
+        const edgeX = Math.max(0, (Math.abs(v.x) - margin) / (1 - margin));
         const edgeY = Math.max(0, (Math.abs(v.y) - 0.8) / 0.2);
-        yaw.current -= Math.sign(v.x) * edgeX * 1.25 * dt;
+        yaw.current -=
+          Math.sign(v.x) * edgeX * (margin > 0.8 ? 0.65 : 1.25) * dt;
         pitch.current = THREE.MathUtils.clamp(
           pitch.current + Math.sign(v.y) * edgeY * 0.85 * dt,
           -1.35,
@@ -1768,8 +2001,18 @@ function CameraRig({
       offset.current.x = THREE.MathUtils.clamp(offset.current.x, -1.0, 1.0);
       offset.current.z = THREE.MathUtils.clamp(offset.current.z, -1.7, 0.8);
     }
+    const aspect = state.size.width / state.size.height;
+    const hall = 1 - THREE.MathUtils.smoothstep(Math.abs(p - 4), 0.07, 0.36);
+    const side = Math.abs(wall) === 1 ? wall : 0;
+    const shift = Math.abs(wall) === 2 ? Math.sign(wall) : 0;
+    const drift = (value: number, goal: number) =>
+      reducedMotion ? goal : THREE.MathUtils.damp(value, goal, 6, dt);
+    wallTurn.current = drift(wallTurn.current, side);
+    frontShift.current = drift(frontShift.current, shift);
+    const turn = hall * wallTurn.current;
+    const split = aspect <= 1.2;
     if (p < 1) {
-      const portrait = state.size.width / state.size.height < 0.85;
+      const portrait = aspect < 0.92;
       const t = THREE.MathUtils.smoothstep(p, 0, 1);
       if (t < 0.6) {
         const a = t / 0.6;
@@ -1777,17 +2020,18 @@ function CameraRig({
           ? 0
           : Math.sin(state.clock.elapsedTime * 0.13) * 0.65 * (1 - a);
         pos.set(
-          (portrait ? 6 : 13) * (1 - a) + idle,
-          (portrait ? 4.6 : 5.8) - (portrait ? 2.4 : 3.6) * a,
-          (portrait ? 28 : 25) - (portrait ? 17.5 : 14.5) * a,
+          (portrait ? 9 : 15) * (1 - a) + idle,
+          THREE.MathUtils.lerp(portrait ? 9 : 8.2, 2.2, a),
+          THREE.MathUtils.lerp(portrait ? 40 : 33, 10.5, a),
         );
       } else {
         const a = (t - 0.6) / 0.4;
         pos.set(0, 2.2 - 0.35 * a, 10.5 - 6.3 * a);
       }
       target.set(
-        (portrait ? -1.2 : -3.6) * (1 - t),
-        2.55 - 0.7 * t,
+        (portrait ? 0 : -6.8) * (1 - t),
+        THREE.MathUtils.lerp(portrait ? -3.1 : 3.5, 1.85, t) -
+          (portrait ? 2.4 : 0.5) * THREE.MathUtils.smoothstep(t, 0.85, 1),
         7.5 - 8.5 * t,
       );
     } else {
@@ -1798,22 +2042,72 @@ function CameraRig({
         reducedMotion || paused
           ? 0
           : Math.sin(state.clock.elapsedTime * 0.7) * 0.012;
-      pos.set(sway, 1.85 + breath, 4.6 - span * 16).add(offset.current);
+      // Lift the camera after clearing the doorway, then ease toward the selected wall.
+      const pointer = input.current;
+      const track =
+        hall &&
+        !moving &&
+        !paused &&
+        !pointer.touch &&
+        pointer.inside &&
+        !reducedMotion &&
+        !pointer.pressed;
+      glance.current.x = drift(glance.current.x, track ? pointer.x * 0.068 : 0);
+      glance.current.y = drift(glance.current.y, track ? pointer.y * 0.042 : 0);
+      const heading =
+        yaw.current - (turn * Math.PI) / 2 - hall * glance.current.x;
+      const profile = 1 - THREE.MathUtils.smoothstep(p, 1.04, 1.35);
+      const elevation =
+        pitch.current +
+        hall * glance.current.y -
+        profile * (aspect < 0.92 ? 0.49 : 0.1);
+      const x = hall * frontShift.current * 8.69 + turn * (split ? 0 : 5.5);
+      const z =
+        4.6 + hall * (split ? 1.8 : 0) - Math.abs(turn) * (split ? 6.4 : 4.6);
+      pos
+        .set(sway + x, 1.85 + breath + hall * 2.05, z - span * 16)
+        .add(offset.current);
       target.set(
-        pos.x - Math.sin(yaw.current) * 10 * Math.cos(pitch.current),
-        pos.y + Math.sin(pitch.current) * 10,
-        pos.z - Math.cos(yaw.current) * 10 * Math.cos(pitch.current),
+        pos.x - Math.sin(heading) * 10 * Math.cos(elevation),
+        pos.y + Math.sin(elevation) * 10,
+        pos.z - Math.cos(heading) * 10 * Math.cos(elevation),
       );
     }
     state.camera.position.copy(pos);
+    if (firstFrame.current) look.copy(target);
     look.lerp(target, 1 - Math.exp(-dt * 12));
     m.lookAt(pos, look, up);
     q.setFromRotationMatrix(m);
-    state.camera.quaternion.slerp(q, 1 - Math.exp(-dt * 12));
+    state.camera.quaternion.slerp(
+      q,
+      firstFrame.current ? 1 : 1 - Math.exp(-dt * 12),
+    );
+    firstFrame.current = false;
     if (state.camera instanceof THREE.PerspectiveCamera) {
       const narrow = state.size.width / state.size.height < 0.85;
-      const fov = narrow ? (p < 1 ? 60 : 74) : p < 1 ? 48 : 68;
-      state.camera.fov = THREE.MathUtils.damp(state.camera.fov, fov, 5, dt);
+      const fov = THREE.MathUtils.lerp(
+        narrow ? 60 : 48,
+        narrow ? 74 : 68,
+        THREE.MathUtils.smoothstep(p, 0.82, 1),
+      );
+      // Fit the entire selected set of frames, including both outside edges.
+      const fit = (width: number, distance: number) =>
+        THREE.MathUtils.radToDeg(
+          2 * Math.atan(width / (2 * distance * aspect)),
+        );
+      const frontFov = Math.max(
+        62,
+        split ? fit(14.8, 13.92) : fit(32.6, 12.12),
+      );
+      const sideFov = Math.max(
+        split ? 49 : 58,
+        fit(15.6, split ? 15.62 : 10.12),
+      );
+      const framed = THREE.MathUtils.lerp(frontFov, sideFov, Math.abs(turn));
+      state.camera.fov = drift(
+        state.camera.fov,
+        THREE.MathUtils.lerp(fov, framed, hall),
+      );
       state.camera.updateProjectionMatrix();
     }
   });
@@ -1889,7 +2183,7 @@ function Scene(props: WorldProps) {
         <group visible={active <= 1}>
           <Residents
             active={0}
-            reduced={props.reducedMotion || props.paused || active > 1}
+            reduced={props.reducedMotion || props.paused || props.chapter !== 1}
           />
         </group>
       </TouchReactor>
@@ -1945,8 +2239,8 @@ export function PortfolioWorld(props: WorldProps) {
     <WorldBoundary onFallback={props.onFallback}>
       <Canvas
         shadows="percentage"
-        dpr={props.compact ? 1 : [1, 1.5]}
-        camera={{ position: [13, 5.8, 25], fov: 48, near: 0.08, far: 150 }}
+        dpr={props.chapter === 1 ? [1.4, 2] : [1, props.compact ? 1.4 : 1.65]}
+        camera={{ position: [15, 8.2, 33], fov: 48, near: 0.08, far: 150 }}
         gl={{
           antialias: true,
           powerPreference: 'high-performance',

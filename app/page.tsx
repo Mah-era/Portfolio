@@ -48,7 +48,6 @@ import {
   roomItems,
   roomOrder,
   projects,
-  featuredProjects,
   type RoomId,
   type WorldItem,
 } from '@/lib/portfolio-data';
@@ -59,7 +58,74 @@ const World = lazy(() =>
   })),
 );
 
+function ProjectGallery({ item }: { item: WorldItem }) {
+  const shots = item.gallery!;
+  const [index, setIndex] = useState(0);
+  const current = shots[index];
+  const change = useCallback(
+    (by: number) => setIndex((i) => (i + by + shots.length) % shots.length),
+    [shots.length],
+  );
+  useEffect(() => {
+    const step = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') change(-1);
+      if (e.key === 'ArrowRight') change(1);
+    };
+    window.addEventListener('keydown', step);
+    return () => window.removeEventListener('keydown', step);
+  }, [change]);
+  return (
+    <section
+      className="project-gallery"
+      aria-label={item.title + ' screenshots'}
+    >
+      <a
+        className="gallery-full"
+        href={current.src}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Open full-size screenshot"
+      >
+        <Image
+          src={current.src}
+          width={1280}
+          height={720}
+          alt={item.title + ' — ' + current.caption}
+          unoptimized
+        />
+        <span>
+          <MoveUpRight size={17} /> Full size
+        </span>
+      </a>
+      <div className="gallery-caption">
+        <button onClick={() => change(-1)} aria-label="Previous screenshot">
+          <ArrowLeft size={17} />
+        </button>
+        <span aria-live="polite">
+          {index + 1} / {shots.length} · {current.caption}
+        </span>
+        <button onClick={() => change(1)} aria-label="Next screenshot">
+          <ArrowRight size={17} />
+        </button>
+      </div>
+      <div className="gallery-strip">
+        {shots.map((shot, i) => (
+          <button
+            key={shot.src}
+            aria-label={shot.caption}
+            aria-pressed={index === i}
+            onClick={() => setIndex(i)}
+          >
+            <Image src={shot.src} width={180} height={101} alt="" unoptimized />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
+  const [wall, setWall] = useState(0);
   const journey = useRef(0);
   const [chapter, setChapter] = useState(0),
     [progress, setProgress] = useState(0);
@@ -76,6 +142,24 @@ export default function Home() {
   const [night, setNight] = useState(false);
   const [clearView, setClearView] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [splitWall, setSplitWall] = useState(false);
+  const panels = splitWall
+    ? [
+        { name: '32–25', id: -2 },
+        { name: '24–17', id: 2 },
+        { name: '16–09', id: -1 },
+        { name: '08–01', id: 1 },
+      ]
+    : [
+        { name: 'Left wall', id: -1 },
+        { name: 'Front', id: 0 },
+        { name: 'Right wall', id: 1 },
+      ];
+  const activeWall = panels.some((p) => p.id === wall)
+    ? wall
+    : splitWall
+      ? -2
+      : 0;
   const pendingTravel = useRef<number | null>(null);
   const current = roomOrder[Math.max(0, chapter - 1)],
     data = roomData[current];
@@ -107,10 +191,18 @@ export default function Home() {
     const media = window.matchMedia(
       '(max-width: 800px), (max-height: 500px) and (pointer: coarse)',
     );
-    const change = () => setMobile(media.matches);
+    const split = window.matchMedia('(max-aspect-ratio: 6/5)');
+    const change = () => {
+      setMobile(media.matches);
+      setSplitWall(split.matches);
+    };
+    split.addEventListener('change', change);
     change();
     media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
+    return () => {
+      media.removeEventListener('change', change);
+      split.removeEventListener('change', change);
+    };
   }, []);
   useEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -122,8 +214,9 @@ export default function Home() {
   useEffect(() => {
     let tick = 0;
     const scroll = () => {
-      cancelAnimationFrame(tick);
+      if (tick) return;
       tick = requestAnimationFrame(() => {
+        tick = 0;
         const total =
           document.documentElement.scrollHeight - window.innerHeight;
         const p = Math.max(
@@ -132,18 +225,26 @@ export default function Home() {
         );
         journey.current = p;
         setProgress(p);
-        const c = Math.min(7, Math.floor(p + 0.156));
+        const c = Math.min(7, Math.round(p));
         setChapter(c);
         if (c > 0) setVisited((old) => (old.includes(c) ? old : [...old, c]));
       });
     };
+    const resize = () => {
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo({
+        top: (journey.current / 7) * total,
+        behavior: 'instant',
+      });
+      scroll();
+    };
     scroll();
     window.addEventListener('scroll', scroll, { passive: true });
-    window.addEventListener('resize', scroll);
+    window.addEventListener('resize', resize);
     return () => {
       cancelAnimationFrame(tick);
       window.removeEventListener('scroll', scroll);
-      window.removeEventListener('resize', scroll);
+      window.removeEventListener('resize', resize);
     };
   }, []);
   const scrollToRoom = useCallback(
@@ -156,6 +257,16 @@ export default function Home() {
     },
     [quiet],
   );
+  useEffect(() => {
+    const jumpToRoom = () => {
+      if (window.location.hash !== '#projects') return;
+      const total = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo({ top: (total * 4) / 7, behavior: 'instant' });
+    };
+    jumpToRoom();
+    window.addEventListener('hashchange', jumpToRoom);
+    return () => window.removeEventListener('hashchange', jumpToRoom);
+  }, []);
   const finishModalTravel = useCallback(
     (open: boolean) => {
       if (open || pendingTravel.current === null) return;
@@ -176,6 +287,7 @@ export default function Home() {
       setStories(false);
       setSelected(null);
       setCollection(null);
+      setWall(0);
       setResetView((v) => v + 1);
       if (!modalOpen) scrollToRoom(next);
     },
@@ -195,7 +307,7 @@ export default function Home() {
 
   return (
     <main
-      className={`home-experience ${intro ? 'at-door' : 'inside-home'} ${quiet ? 'quiet-mode' : ''} ${night ? 'after-hours' : ''} ${clearView && !intro ? 'clear-view' : ''}`}
+      className={`home-experience ${chapter === 4 ? 'in-gallery' : ''} ${intro ? 'at-door' : 'inside-home'} ${quiet ? 'quiet-mode' : ''} ${night ? 'after-hours' : ''} ${clearView && !intro ? 'clear-view' : ''}`}
       style={
         {
           '--accent': data.accent,
@@ -204,7 +316,12 @@ export default function Home() {
         } as CSSProperties
       }
     >
-      <div className="journey-scroll" aria-hidden="true" />
+      <div className="journey-scroll" aria-hidden="true">
+        <div />
+        {roomOrder.map((room) => (
+          <div key={room} />
+        ))}
+      </div>
       <div className="experience-stage">
         <div className="paper-grain" aria-hidden="true" />
         <div className="world-stage">
@@ -222,6 +339,7 @@ export default function Home() {
           )}
           <Suspense fallback={null}>
             <World
+              wall={chapter === 4 ? activeWall : 0}
               resetView={resetView}
               journey={journey}
               chapter={chapter}
@@ -252,6 +370,9 @@ export default function Home() {
             </span>
           </button>
           <nav className="header-nav" aria-label="Portfolio shortcuts">
+            <a className="cv-download" href="./Mahera-Tasfee-CV.docx" download>
+              Download CV
+            </a>
             <button type="button" onClick={() => travel(1)}>
               Profile
             </button>
@@ -280,7 +401,7 @@ export default function Home() {
           <section className="arrival-copy">
             <div className="eyebrow">
               <span className="live-dot" /> EARLY CAREER PORTFOLIO{' '}
-              <span className="edition">EXPECTED GRADUATION / FALL 2026</span>
+              <span className="edition">NSU BBA GRADUATE / 2026</span>
             </div>
             <h1>
               Mahera
@@ -289,42 +410,46 @@ export default function Home() {
                 Tasfee<span className="title-period">.</span>
               </em>
             </h1>
-            <h2>
-              35+ client projects.
-              <br /> 8+ client accounts.
-            </h2>
-            <p>
-              Reduced recurring status-check effort by an estimated 20–25%
-              through a Notion workflow. NSU BBA candidate in Supply Chain
-              Management and Marketing.
-            </p>
-            <div className="hero-tags">
-              <span>Supply chain</span>
-              <i>/</i>
-              <span>Operations</span>
-              <i>/</i>
-              <span>Analytics</span>
+            <div className="arrival-details">
+              <h2>
+                25+ projects a month.
+                <br /> 7+ client accounts.
+              </h2>
+              <p>
+                Supply Chain Management graduate with 2+ years in planning and
+                project management. I build forecasting and inventory tools.
+              </p>
+              <div className="hero-tags">
+                <span>Supply chain</span>
+                <i>/</i>
+                <span>Operations</span>
+                <i>/</i>
+                <span>Analytics</span>
+              </div>
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => travel(1)}
+              >
+                <span>View profile</span>
+                <span className="button-arrow">
+                  <ArrowRight size={21} />
+                </span>
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setCollection('projects');
+                  setStories(true);
+                }}
+              >
+                View projects <ArrowUpRight size={16} />
+              </button>
+              <a className="mobile-cv" href="./Mahera-Tasfee-CV.docx" download>
+                Download CV
+              </a>
             </div>
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => travel(1)}
-            >
-              <span>View profile</span>
-              <span className="button-arrow">
-                <ArrowRight size={21} />
-              </span>
-            </button>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => {
-                setCollection('projects');
-                setStories(true);
-              }}
-            >
-              View projects <ArrowUpRight size={16} />
-            </button>
             <div className="intro-footnote">
               <span>BASED IN DHAKA, BANGLADESH</span>
               <span>
@@ -332,6 +457,31 @@ export default function Home() {
               </span>
             </div>
           </section>
+        ) : chapter === 4 ? (
+          <nav className="gallery-nav" aria-label="Project gallery">
+            {panels.map(({ name: label, id }) => (
+              <button
+                key={label}
+                aria-pressed={activeWall === id}
+                onClick={() => {
+                  if (Math.abs(journey.current - 4) > 0.01) scrollToRoom(4);
+                  setWall(id);
+                  setResetView((v) => v + 1);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              className="all-projects"
+              onClick={() => {
+                setCollection('projects');
+                setStories(true);
+              }}
+            >
+              {splitWall ? 'All 32' : 'View all 32'} <Plus size={15} />
+            </button>
+          </nav>
         ) : (
           <section className="chapter-copy" key={current}>
             <p className="eyebrow">
@@ -355,11 +505,7 @@ export default function Home() {
                 setStories(true);
               }}
             >
-              <span>
-                {current === 'projects'
-                  ? `View all ${projects.length} projects`
-                  : 'View details'}
-              </span>
+              <span>View details</span>
               <Plus size={19} />
             </button>
             <div className="chapter-location">
@@ -407,11 +553,11 @@ export default function Home() {
         )}
         {intro && (
           <div className="architecture-caption">
-            <span>NSU DEBATE CLUB · LEADERSHIP</span>
+            <span>DEBATE · 8 NATIONAL TOURNAMENTS</span>
             <p>
-              BDT 1.4M+ secured.
+              BDT 2.25M+ secured.
               <br />
-              <em>Sponsorship commitments.</em>
+              <em>Debate sponsorships.</em>
             </p>
             <button
               type="button"
@@ -435,7 +581,7 @@ export default function Home() {
             <div>
               <span />
               {current === 'projects'
-                ? `${featuredProjects.length} featured · ${projects.length} total`
+                ? `${projects.length} exhibits`
                 : `${roomItems[current].length} items to view`}
             </div>
           </div>
@@ -448,7 +594,7 @@ export default function Home() {
               : intro
                 ? 'Scroll to view qualifications, experience and projects.'
                 : mobile
-                  ? 'Swipe sideways to look · swipe up to continue'
+                  ? 'Swipe left or right to look\nSwipe up to continue'
                   : 'Drag to look around · scroll to continue · select a card'}
         </div>
 
@@ -518,7 +664,10 @@ export default function Home() {
               <button
                 type="button"
                 className="motion-button reset-view"
-                onClick={() => setResetView((v) => v + 1)}
+                onClick={() => {
+                  setWall(0);
+                  setResetView((v) => v + 1);
+                }}
                 aria-label="Recenter camera facing forward"
               >
                 <RotateCcw size={16} />
@@ -580,7 +729,6 @@ export default function Home() {
               <div className="floorplan-north">N ↑</div>
               <svg
                 viewBox="0 0 360 510"
-                role="img"
                 aria-label="Interactive floor plan of seven portfolio sections"
               >
                 <path d="M180 475V44" className="plan-path" />
@@ -588,20 +736,7 @@ export default function Home() {
                   const x = i % 2 ? 183 : 43;
                   const y = 37 + Math.floor(i / 2) * 111;
                   return (
-                    <g
-                      key={id}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`View ${roomData[id].label}`}
-                      onClick={() => travel(i + 1)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          travel(i + 1);
-                        }
-                      }}
-                      className={chapter === i + 1 ? 'current' : ''}
-                    >
+                    <g key={id} className={chapter === i + 1 ? 'current' : ''}>
                       <rect x={x} y={y} width="131" height="99" rx="2" />
                       <path d={`M${x + 12} ${y + 12}h107v75h-107z`} />
                       <text x={x + 18} y={y + 35} className="plan-number">
@@ -610,6 +745,14 @@ export default function Home() {
                       <text x={x + 18} y={y + 76}>
                         {roomData[id].category}
                       </text>
+                      <foreignObject x={x} y={y} width="131" height="99">
+                        <button
+                          className="floorplan-target"
+                          type="button"
+                          aria-label={`View ${roomData[id].label}`}
+                          onClick={() => travel(i + 1)}
+                        />
+                      </foreignObject>
                     </g>
                   );
                 })}
@@ -679,7 +822,7 @@ export default function Home() {
             <SheetTitle>{storyData.label}</SheetTitle>
             <SheetDescription>
               {storyRoom === 'projects'
-                ? 'AI-assisted prototypes, simulations, and coursework. Select a project for its scope and available source code. Six projects are featured in the room; the complete collection is below.'
+                ? 'Explore all 32 exhibits. Open a tile for three screenshots, key features, technologies and project links.'
                 : storyData.subtitle}
             </SheetDescription>
           </div>
@@ -690,7 +833,7 @@ export default function Home() {
               <button
                 type="button"
                 className={`story-item ${item.image ? 'has-media' : ''}`}
-                key={item.title}
+                key={item.number ?? item.title}
                 onClick={() => inspect(item)}
               >
                 {item.image ? (
@@ -702,18 +845,10 @@ export default function Home() {
                     loading="lazy"
                     unoptimized
                   />
-                ) : storyRoom === 'projects' ? (
-                  <div className="media-placeholder">
-                    <span className="placeholder-index">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <MoveUpRight size={30} />
-                    <span>PREVIEW NOT ADDED YET</span>
-                  </div>
                 ) : null}
                 <div className="story-item-copy">
                   <span>
-                    {String(i + 1).padStart(2, '0')} /{' '}
+                    {String(item.number ?? i + 1).padStart(2, '0')} /{' '}
                     {item.language ?? item.eyebrow}
                   </span>
                   <h3>{item.title}</h3>
@@ -735,35 +870,23 @@ export default function Home() {
           if (!open) setSelected(null);
         }}
       >
-        <DialogContent className="exhibit-dialog">
+        <DialogContent
+          className={`exhibit-dialog ${selected?.gallery ? 'project-dialog' : ''}`}
+        >
           {selected && (
             <>
-              {selected.image ? (
-                <div className="exhibit-media">
-                  <Image
-                    src={selected.image}
-                    alt={`${selected.title} project screenshot`}
-                    width={1600}
-                    height={1000}
-                    unoptimized
-                  />
-                </div>
-              ) : selected.language ? (
-                <div className="exhibit-media empty-preview">
-                  <BookOpen size={46} />
-                  <span>
-                    Screenshots and a screen recording
-                    <br />
-                    will be added here.
-                  </span>
-                </div>
+              {selected.gallery ? (
+                <ProjectGallery item={selected} key={selected.number} />
               ) : (
                 <div className="exhibit-symbol">
                   <BookOpen size={38} strokeWidth={1} />
                 </div>
               )}
               <div className="exhibit-copy">
-                <p className="eyebrow">{selected.eyebrow}</p>
+                <p className="eyebrow">
+                  {selected.number ? `#${selected.number} · ` : ''}
+                  {selected.eyebrow}
+                </p>
                 <DialogTitle>{selected.title}</DialogTitle>
                 <DialogDescription>{selected.body}</DialogDescription>
                 {selected.highlights?.length ? (
@@ -776,17 +899,24 @@ export default function Home() {
                 {selected.language && (
                   <div className="project-meta">
                     <span>{selected.language}</span>
-                    <span>
-                      {selected.image
-                        ? 'Project preview'
-                        : 'Preview not added yet'}
-                    </span>
                   </div>
+                )}
+                {selected.live && (
+                  <a
+                    className="primary-button compact live-demo"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={selected.live}
+                  >
+                    {selected.number === 6 ? 'Sample walkthrough' : 'Live demo'}{' '}
+                    <ArrowUpRight size={18} />
+                  </a>
                 )}
                 {selected.link && (
                   <a
                     className="primary-button compact"
                     href={selected.link}
+                    download={selected.link.endsWith('.docx') || undefined}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -802,7 +932,10 @@ export default function Home() {
                     setStories(true);
                   }}
                 >
-                  View all section details <ChevronRight size={16} />
+                  {selected.gallery
+                    ? 'All 32 projects'
+                    : 'View all section details'}{' '}
+                  <ChevronRight size={16} />
                 </button>
               </div>
             </>
@@ -813,10 +946,8 @@ export default function Home() {
         <div className="no-script">
           <h1>Mahera Tasfee</h1>
           <p>
-            North South University BBA candidate in Supply Chain Management and
-            Marketing, expected Fall 2026. Project coordination experience
-            across 35+ client projects and self-initiated supply-chain analytics
-            prototypes.
+            North South University BBA graduate in Supply Chain Management. 2+
+            years of experience in planning and project management.
           </p>
           <a href="https://github.com/Mah-era">View projects on GitHub</a>
           <a href="https://www.linkedin.com/in/mahera-tasfee/">
