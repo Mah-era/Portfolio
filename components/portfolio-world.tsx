@@ -1688,7 +1688,7 @@ function Exterior({
         <Portal key={x} at={[x, 0, 8]} />
       ))}
       {/* The outer portals are glazed; the central arch is the working front door. */}
-      {[-6.15, 6.15].map((x) => (
+      {[-4.6, 4.6].map((x) => (
         <group key={x} position={[x, 0, 8.15]}>
           <mesh position={[0, 2.25, 0]}>
             <planeGeometry args={[3.08, 4.5]} />
