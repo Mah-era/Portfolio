@@ -212,7 +212,7 @@ function DashboardScreen({ reduced }: { reduced: boolean }) {
       cursor.current.position.x = -0.88 + ((time.current * 0.08) % 0.55);
   });
   return (
-    <group position={[-3.9, 1.86, -3.376]}>
+    <group position={[-5.25, 1.86, -3.376]}>
       <mesh>
         <planeGeometry args={[2.15, 1.17]} />
         <meshBasicMaterial color="#293b38" />

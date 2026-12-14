@@ -1706,7 +1706,8 @@ html:has(.journey-scroll) {
     display: none;
   }
   .chapter-dots button {
-    flex: 1 0 44px;
+    flex: 1 1 44px;
+    min-width: 0;
     width: 44px;
     height: 44px;
     font-size: 13px;
@@ -1919,6 +1920,7 @@ html:has(.journey-scroll) {
   }
   .home-experience .scene-topline {
     top: calc(59px + env(safe-area-inset-top, 0px));
+    justify-content: flex-end;
   }
   .scene-topline > span {
     display: none;
@@ -2471,5 +2473,22 @@ html:has(.journey-scroll) {
     box-shadow: none;
     border: none;
     text-shadow: 0 1px 4px rgb(var(--mist));
+  }
+}
+
+@media (max-width: 800px) {
+  .inside-home .scene-topline > span {
+    position: relative;
+    isolation: isolate;
+    overflow: visible;
+    text-shadow: 0 1px 3px rgb(var(--mist));
+  }
+  .inside-home .scene-topline > span::before {
+    content: '';
+    position: absolute;
+    inset: -28px -36px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse, rgb(var(--mist) / 0.9) 22%, transparent 72%);
   }
 }

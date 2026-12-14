@@ -1428,20 +1428,20 @@ function Room({
       )}
       {room === 'experience' && (
         <>
-          <Table at={[-3.9, 0, -3.2]} />
+          <Table at={[-4.8, 0, -3.2]} />
           <Table at={[4, 0, -5.3]} />
           <Block
-            at={[-3.9, 1.9, -3.5]}
+            at={[-5.25, 1.9, -3.5]}
             size={[2.4, 1.45, 0.15]}
             color={blue}
             round={0.1}
           />
           <Block
-            at={[-3.9, 1.86, -3.4]}
+            at={[-5.25, 1.86, -3.4]}
             size={[2.16, 1.18, 0.03]}
             color="#bfc7c3"
           />
-          <Books at={[2.5, 1.22, -5.3]} count={6} />
+          <Books at={[3.95, 1.22, -5.3]} count={6} />
           <Lamp at={[-5.9, 0, -4.8]} color="#c0b59e" />
         </>
       )}
@@ -2117,6 +2117,16 @@ function CameraRig({
         THREE.MathUtils.radToDeg(
           2 * Math.atan(width / (2 * distance * aspect)),
         );
+      // Keep both rows of exhibits above the mobile copy. Profile and
+      // Projects have their own framing, so ease out of this crop there.
+      const exhibits = narrow
+        ? THREE.MathUtils.smoothstep(p, 1.15, 1.9) * (1 - hall)
+        : 0;
+      const roomFov = THREE.MathUtils.lerp(
+        fov,
+        Math.max(fov, fit(13.5, 12.12)),
+        exhibits,
+      );
       const frontFov = Math.max(
         62,
         split ? fit(14.8, 13.92) : fit(32.6, 12.12),
@@ -2128,9 +2138,23 @@ function CameraRig({
       const framed = THREE.MathUtils.lerp(frontFov, sideFov, Math.abs(turn));
       state.camera.fov = drift(
         state.camera.fov,
-        THREE.MathUtils.lerp(fov, framed, hall),
+        THREE.MathUtils.lerp(roomFov, framed, hall),
       );
-      state.camera.updateProjectionMatrix();
+      if (exhibits > 0) {
+        const { width, height } = state.size;
+        state.camera.setViewOffset(
+          width,
+          height,
+          0,
+          height * 0.14 * exhibits,
+          width,
+          height,
+        );
+      } else if (state.camera.view?.enabled) {
+        state.camera.clearViewOffset();
+      } else {
+        state.camera.updateProjectionMatrix();
+      }
     }
   });
   return null;
