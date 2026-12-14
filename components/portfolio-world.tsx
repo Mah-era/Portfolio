@@ -53,6 +53,7 @@ function SceneText({
   position = [0, 0, 0],
   fontSize = 0.2,
   maxWidth,
+  maxHeight,
   lineHeight = 1.12,
   textAlign = 'center',
   anchorX = 'center',
@@ -62,6 +63,7 @@ function SceneText({
   position?: V3;
   fontSize?: number;
   maxWidth?: number;
+  maxHeight?: number;
   lineHeight?: number;
   textAlign?: CanvasTextAlign;
   anchorX?: 'left' | 'center' | 'right';
@@ -91,9 +93,14 @@ function SceneText({
     const pixelFont = 128;
     const padding = 42;
     const lineCapacity = maxWidth
-      ? (maxWidth / Math.max(fontSize, 0.01)) * pixelFont * 0.52
+      ? (maxWidth / Math.max(fontSize, 0.01)) *
+        pixelFont *
+        (maxHeight ? 0.96 : 0.52)
       : 900;
-    const pixelLimit = Math.min(900, Math.max(360, lineCapacity));
+    const pixelLimit = Math.min(
+      maxHeight ? 1900 : 900,
+      Math.max(360, lineCapacity),
+    );
     context.font = `700 ${pixelFont}px ${fontReady ? 'Montserrat' : 'Arial'}, sans-serif`;
     const lines: string[] = [];
     text.split('\n').forEach((paragraph) => {
@@ -134,19 +141,32 @@ function SceneText({
     });
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.minFilter = THREE.LinearFilter;
-    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
     return {
       texture,
       aspect: canvas.width / canvas.height,
       lines: lines.length,
     };
-  }, [color, fontReady, fontSize, lineHeight, maxWidth, text, textAlign]);
+  }, [
+    color,
+    fontReady,
+    fontSize,
+    lineHeight,
+    maxHeight,
+    maxWidth,
+    text,
+    textAlign,
+  ]);
   useEffect(() => () => label?.texture.dispose(), [label]);
   if (!label) return null;
 
   const naturalWidth = fontSize * label.aspect * label.lines * lineHeight;
-  const width = Math.min(maxWidth ?? naturalWidth, naturalWidth);
+  const width = Math.min(
+    maxWidth ?? naturalWidth,
+    naturalWidth,
+    (maxHeight ?? Infinity) * label.aspect,
+  );
   const height = width / label.aspect;
   const offsetX =
     anchorX === 'left' ? width / 2 : anchorX === 'right' ? -width / 2 : 0;
@@ -947,6 +967,7 @@ function Exhibit({
                 position={[0, small ? 0.18 : 0.25, 0.12]}
                 fontSize={small ? 0.22 : 0.3}
                 maxWidth={small ? 1.62 : 2.48}
+                maxHeight={small ? 0.66 : 0.94}
                 lineHeight={1.08}
                 textAlign="center"
                 color="#2e332f"
@@ -957,6 +978,7 @@ function Exhibit({
                 position={[0, small ? -0.36 : -0.42, 0.12]}
                 fontSize={small ? 0.1 : 0.13}
                 maxWidth={small ? 1.62 : 2.5}
+                maxHeight={small ? 0.35 : 0.48}
                 textAlign="center"
                 color={accent}
               >
@@ -1457,7 +1479,7 @@ function Room({
       {room === 'achievements' && (
         <>
           <Mobile at={[0, 5.5, -1]} reduced={reduced} />
-          {[-4.6, 4.6].map((x, i) => (
+          {[-6.15, 6.15].map((x, i) => (
             <group key={x}>
               <Cylinder
                 at={[x, 0.7, -5.4]}
@@ -1666,7 +1688,7 @@ function Exterior({
         <Portal key={x} at={[x, 0, 8]} />
       ))}
       {/* The outer portals are glazed; the central arch is the working front door. */}
-      {[-4.6, 4.6].map((x) => (
+      {[-6.15, 6.15].map((x) => (
         <group key={x} position={[x, 0, 8.15]}>
           <mesh position={[0, 2.25, 0]}>
             <planeGeometry args={[3.08, 4.5]} />
@@ -2154,7 +2176,7 @@ function Scene(props: WorldProps) {
           reduced={props.reducedMotion || props.paused}
           night={props.night}
         />
-        {props.chapter < 3 && (
+        {props.chapter < 2 && (
           <LavenderForest
             reduced={props.reducedMotion || props.paused}
             night={props.night}

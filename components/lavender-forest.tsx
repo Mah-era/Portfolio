@@ -489,7 +489,10 @@ function GardenBorder() {
       const x = Math.sin(a) * r,
         z = 5 + Math.cos(a) * r;
       if ((z > 16 && x > 0) || z > 22) continue;
-      points.push([x, z, 2 + rand() * 3.9]);
+      const height = 2 + rand() * 3.9;
+      // The north wing extends behind the entrance through all seven rooms.
+      if (z < 0 && Math.abs(x) < 12) continue;
+      points.push([x, z, height]);
     }
     for (const side of [-1, 1]) {
       for (let i = 0; i < 6; i++)

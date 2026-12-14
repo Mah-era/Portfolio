@@ -593,21 +593,23 @@ export default function Home() {
               ? 'Select Browse sections to view the portfolio.'
               : intro
                 ? 'Scroll to view qualifications, experience and projects.'
-                : mobile
-                  ? 'Swipe left or right to look\nSwipe up to continue'
-                  : 'Drag to look around · scroll to continue · select a card'}
+                : chapter === 7
+                  ? 'Select View details for contact options'
+                  : mobile
+                    ? 'Swipe left or right to look\nSwipe up to continue'
+                    : 'Drag to look around · scroll to continue · select a card'}
         </div>
 
         <footer className="journey-footer">
           <div className="scroll-invitation">
             <span className="scroll-icon">
-              <ArrowDown size={17} />
+              {chapter === 7 ? <Check size={17} /> : <ArrowDown size={17} />}
             </span>
             <span>
               {intro
                 ? 'SCROLL TO VIEW PROFILE'
                 : chapter === 7
-                  ? 'CONTACT'
+                  ? 'END OF TOUR'
                   : 'SCROLL TO CONTINUE'}
               <small>
                 {intro
